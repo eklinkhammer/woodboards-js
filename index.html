@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Woodboards</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { font-family: system-ui, sans-serif; background: #1a1a1a; color: #eee; }
+      #app { display: flex; flex-direction: column; align-items: center; padding: 2rem; gap: 1.5rem; }
+      h1 { font-size: 1.5rem; font-weight: 600; }
+      .steps { display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center; }
+      .step { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+      .step label { font-size: 0.875rem; color: #aaa; }
+      canvas { border: 1px solid #333; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <h1>End Grain Cutting Board Designer</h1>
+      <div class="steps">
+        <div class="step">
+          <label>1. Individual Strips</label>
+          <canvas id="individual"></canvas>
+        </div>
+        <div class="step">
+          <label>2. Glued Board</label>
+          <canvas id="glued"></canvas>
+        </div>
+        <div class="step">
+          <label>3. Crosscut Lines</label>
+          <canvas id="cuts"></canvas>
+        </div>
+        <div class="step">
+          <label>4. Cut Slices</label>
+          <canvas id="slices"></canvas>
+        </div>
+        <div class="step">
+          <label>5. Final Board</label>
+          <canvas id="board"></canvas>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/index.ts"></script>
+  </body>
+</html>
