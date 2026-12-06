@@ -26,9 +26,14 @@ const SLICE_THICKNESS = 30;
 const NUM_SLICES = 8;
 const STRIP_GAP = 8;
 
+function woodColor(species: string): string {
+  return WOODS[species] ?? "#888888";
+}
+
 function getCanvas(id: string): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.getElementById(id) as HTMLCanvasElement;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error(`No 2d context for canvas #${id}`);
   return [canvas, ctx];
 }
 
@@ -77,7 +82,7 @@ function drawIndividual() {
 
   for (let i = 0; i < strips.length; i++) {
     const x = i * (STRIP_WIDTH + STRIP_GAP);
-    ctx.fillStyle = WOODS[strips[i]!]!;
+    ctx.fillStyle = woodColor(strips[i] ?? "");
     ctx.fillRect(x, 0, STRIP_WIDTH, STRIP_HEIGHT);
     drawFaceGrain(ctx, x, 0, STRIP_WIDTH, STRIP_HEIGHT);
 
@@ -110,7 +115,7 @@ function drawGlued() {
   canvas.height = STRIP_HEIGHT;
 
   for (let i = 0; i < strips.length; i++) {
-    ctx.fillStyle = WOODS[strips[i]!]!;
+    ctx.fillStyle = woodColor(strips[i] ?? "");
     ctx.fillRect(i * STRIP_WIDTH, 0, STRIP_WIDTH, STRIP_HEIGHT);
     drawFaceGrain(ctx, i * STRIP_WIDTH, 0, STRIP_WIDTH, STRIP_HEIGHT);
   }
@@ -123,7 +128,7 @@ function drawCuts() {
   canvas.height = STRIP_HEIGHT;
 
   for (let i = 0; i < strips.length; i++) {
-    ctx.fillStyle = WOODS[strips[i]!]!;
+    ctx.fillStyle = woodColor(strips[i] ?? "");
     ctx.fillRect(i * STRIP_WIDTH, 0, STRIP_WIDTH, STRIP_HEIGHT);
     drawFaceGrain(ctx, i * STRIP_WIDTH, 0, STRIP_WIDTH, STRIP_HEIGHT);
   }
@@ -155,7 +160,7 @@ function drawSlices() {
     const sx = slice * (SLICE_THICKNESS + gap);
 
     for (let i = 0; i < pattern.length; i++) {
-      ctx.fillStyle = WOODS[pattern[i]!]!;
+      ctx.fillStyle = woodColor(pattern[i] ?? "");
       ctx.fillRect(sx, i * cellH, SLICE_THICKNESS, cellH);
       drawEndGrain(ctx, sx, i * cellH, SLICE_THICKNESS, cellH);
     }
@@ -181,7 +186,7 @@ function drawBoard() {
     const pattern = slice % 2 === 0 ? strips : [...strips].reverse();
 
     for (let i = 0; i < pattern.length; i++) {
-      ctx.fillStyle = WOODS[pattern[i]!]!;
+      ctx.fillStyle = woodColor(pattern[i] ?? "");
       ctx.fillRect(slice * SLICE_THICKNESS, i * cellH, SLICE_THICKNESS, cellH);
       drawEndGrain(
         ctx,
