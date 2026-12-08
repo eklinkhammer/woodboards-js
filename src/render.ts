@@ -82,34 +82,6 @@ function renderEndCell(ctx: CanvasRenderingContext2D, cell: BoardCell) {
   drawClippedGrain(ctx, cell, endGrain);
 }
 
-/** Draw glue edge highlights on individual strips. */
-function drawGlueEdges(
-  ctx: CanvasRenderingContext2D,
-  cells: BoardCell[],
-) {
-  ctx.strokeStyle = "#ffcc00";
-  ctx.lineWidth = 3;
-
-  for (let i = 0; i < cells.length; i++) {
-    const cell = cells[i]!;
-    const verts = cell.vertices;
-    // Right edge (vertices 1→2)
-    if (i < cells.length - 1) {
-      ctx.beginPath();
-      ctx.moveTo(verts[1]!.x, verts[1]!.y);
-      ctx.lineTo(verts[2]!.x, verts[2]!.y);
-      ctx.stroke();
-    }
-    // Left edge (vertices 0→3)
-    if (i > 0) {
-      ctx.beginPath();
-      ctx.moveTo(verts[0]!.x, verts[0]!.y);
-      ctx.lineTo(verts[3]!.x, verts[3]!.y);
-      ctx.stroke();
-    }
-  }
-}
-
 /** Draw cut lines on the glued board. */
 function drawCutLines(ctx: CanvasRenderingContext2D, lines: CutLine[]) {
   ctx.strokeStyle = "red";
@@ -165,7 +137,6 @@ function renderIndividual(model: BoardModel) {
   for (const cell of model.individualStrips) {
     renderFaceCell(ctx, cell);
   }
-  drawGlueEdges(ctx, model.individualStrips);
 }
 
 function renderGlued(model: BoardModel) {
