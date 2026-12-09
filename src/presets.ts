@@ -71,8 +71,8 @@ export const PRESETS: BoardPreset[] = [
       numSlices: 9,
       sliceTransformPattern: [
         { kind: "none" },
-        { kind: "rotate", degrees: 120 },
-        { kind: "rotate", degrees: 240 },
+        { kind: "shift", degrees: 120 },
+        { kind: "shift", degrees: 240 },
       ],
     },
   },

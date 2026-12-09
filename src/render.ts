@@ -1,4 +1,4 @@
-import type { BoardCell, BoardModel, CutLine, Point, Slice } from "./types.js";
+import type { BoardCell, BoardModel, CutLine } from "./types.js";
 
 function getCanvas(id: string): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.getElementById(id) as HTMLCanvasElement;
@@ -94,40 +94,6 @@ function drawCutLines(ctx: CanvasRenderingContext2D, lines: CutLine[]) {
   }
 }
 
-/** Draw flip/transform indicators below slices. */
-function drawTransformIndicators(
-  ctx: CanvasRenderingContext2D,
-  slices: Slice[],
-  baseY: number,
-) {
-  ctx.font = "14px system-ui";
-  ctx.textAlign = "center";
-
-  for (const slice of slices) {
-    const sliceWidth = slice.cells[0]?.width ?? 30;
-    const cx = slice.offsetX + sliceWidth / 2;
-
-    let label = "";
-    switch (slice.transform.kind) {
-      case "flip":
-        label = "\u21C5";
-        ctx.fillStyle = "#ff6666";
-        break;
-      case "offset":
-        label = `\u2192${slice.transform.amount}`;
-        ctx.fillStyle = "#66aaff";
-        break;
-      case "rotate":
-        label = `\u21BB${slice.transform.degrees}\u00B0`;
-        ctx.fillStyle = "#66ff66";
-        break;
-      default:
-        continue;
-    }
-    ctx.fillText(label, cx, baseY);
-  }
-}
-
 // --- Step renderers ---
 
 function renderIndividual(model: BoardModel) {
@@ -160,24 +126,90 @@ function renderCuts(model: BoardModel) {
 
 function renderSlices(model: BoardModel) {
   const [canvas, ctx] = getCanvas("slices");
-  canvas.width = model.slicesBounds.width;
+  // Extra width for transform labels on the right
+  const labelMargin = 50;
+  canvas.width = model.slicesBounds.width + labelMargin;
   canvas.height = model.slicesBounds.height;
 
   for (const slice of model.slices) {
     for (const cell of slice.cells) {
-      renderEndCell(ctx, cell);
+      renderFaceCell(ctx, cell);
     }
   }
 
-  // Transform indicators below the cells
-  const cellsMaxY = model.slices.reduce((max, slice) => {
-    const sliceMaxY = slice.cells.reduce(
-      (m, c) => Math.max(m, ...c.vertices.map((v: Point) => v.y)),
-      0,
-    );
-    return Math.max(max, sliceMaxY);
-  }, 0);
-  drawTransformIndicators(ctx, model.slices, cellsMaxY + 14);
+  // Transform indicators to the right of each slice
+  ctx.font = "12px system-ui";
+  ctx.textAlign = "left";
+  for (const slice of model.slices) {
+    const firstCell = slice.cells[0];
+    if (!firstCell) continue;
+    const rightX = Math.max(...slice.cells.flatMap((c) => c.vertices.map((v) => v.x)));
+    const midY =
+      (Math.min(...slice.cells.map((c) => Math.min(...c.vertices.map((v) => v.y)))) +
+        Math.max(...slice.cells.map((c) => Math.max(...c.vertices.map((v) => v.y))))) /
+      2;
+
+    let label = "";
+    switch (slice.transform.kind) {
+      case "flip":
+        label = "\u21D4 flip";
+        ctx.fillStyle = "#ff6666";
+        break;
+      case "offset":
+        label = `\u2192 ${slice.transform.amount}`;
+        ctx.fillStyle = "#66aaff";
+        break;
+      case "shift":
+        label = `\u21E8 shift ${slice.transform.degrees}\u00B0`;
+        ctx.fillStyle = "#66ff66";
+        break;
+      default:
+        continue;
+    }
+    ctx.fillText(label, rightX + 6, midY + 4);
+  }
+}
+
+function renderArranged(model: BoardModel) {
+  const [canvas, ctx] = getCanvas("arranged");
+  const labelMargin = 50;
+  canvas.width = model.arrangedBounds.width + labelMargin;
+  canvas.height = model.arrangedBounds.height;
+
+  for (const slice of model.arrangedSlices) {
+    for (const cell of slice.cells) {
+      renderFaceCell(ctx, cell);
+    }
+  }
+
+  // Transform indicators to the right of each slice
+  ctx.font = "12px system-ui";
+  ctx.textAlign = "left";
+  for (const slice of model.arrangedSlices) {
+    if (slice.transform.kind === "none") continue;
+    const rightX = Math.max(...slice.cells.flatMap((c) => c.vertices.map((v) => v.x)));
+    const midY =
+      (Math.min(...slice.cells.map((c) => Math.min(...c.vertices.map((v) => v.y)))) +
+        Math.max(...slice.cells.map((c) => Math.max(...c.vertices.map((v) => v.y))))) /
+      2;
+
+    let label = "";
+    switch (slice.transform.kind) {
+      case "flip":
+        label = "\u21D4 flip";
+        ctx.fillStyle = "#ff6666";
+        break;
+      case "offset":
+        label = `\u2192 ${slice.transform.amount}`;
+        ctx.fillStyle = "#66aaff";
+        break;
+      case "shift":
+        label = `\u21E8 shift ${slice.transform.degrees}\u00B0`;
+        ctx.fillStyle = "#66ff66";
+        break;
+    }
+    ctx.fillText(label, rightX + 6, midY + 4);
+  }
 }
 
 function renderFinal(model: BoardModel) {
@@ -189,11 +221,12 @@ function renderFinal(model: BoardModel) {
   }
 }
 
-/** Render all 5 steps from a board model. */
+/** Render all 6 steps from a board model. */
 export function renderAll(model: BoardModel) {
   renderIndividual(model);
   renderGlued(model);
   renderCuts(model);
   renderSlices(model);
+  renderArranged(model);
   renderFinal(model);
 }

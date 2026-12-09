@@ -91,8 +91,6 @@ export function computeBoardModel(design: BoardDesign): BoardModel {
   }
   const cutsBounds = { width: gluedWidth, height: totalStripHeight };
 
-  // --- Shared: crosscut skew for steps 4-5 ---
-  const crosscutAngle = design.crosscutAngle;
   const totalStripWidth = stripWidths.reduce((a, b) => a + b, 0);
 
   // Compute max offset across all transforms in the pattern
@@ -101,107 +99,148 @@ export function computeBoardModel(design: BoardDesign): BoardModel {
     return Math.max(max, Math.abs(off));
   }, 0);
 
-  // Base skew for a single cell column (based on first slice width for consistency)
-  const refSliceW = sliceHeights[0] ?? 30;
-  const baseSkew =
-    crosscutAngle === 90
-      ? 0
-      : refSliceW / Math.tan((crosscutAngle * Math.PI) / 180);
-
-  // --- Step 4: Slices (each is a column of cells, turned 90°) ---
+  // --- Step 4: Slices (same orientation as step 3, separated with gaps) ---
   const slices: Slice[] = [];
-  let sliceOffsetX = 0;
+  const sliceEdgeSkew = computeSkew(angle, sliceHeights[0] ?? 30);
+  let sliceOffsetY = 0;
+  for (let s = 0; s < design.numSlices; s++) {
+    const transform = getTransformForSlice(design.sliceTransformPattern, s);
+    const sliceH = sliceHeights[s]!;
+    const cells: BoardCell[] = [];
+
+    let cx = 0;
+    for (let i = 0; i < stripCount; i++) {
+      const w = stripWidths[i]!;
+      const color = speciesColor(design.stripSpeciesPattern[i] ?? "");
+      const vertices = computeCellVertices(cx, sliceOffsetY, w, sliceH, angle);
+      cells.push({
+        vertices,
+        center: polygonCenter(vertices),
+        width: w,
+        height: sliceH,
+        color,
+      });
+      cx += w;
+    }
+
+    slices.push({ cells, transform, offsetX: 0 });
+    sliceOffsetY += sliceH + SLICE_GAP;
+  }
+  const slicesTotalHeight = sliceOffsetY - SLICE_GAP;
+  const slicesBounds = {
+    width: totalStripWidth + Math.abs(sliceEdgeSkew),
+    height: slicesTotalHeight + 20,
+  };
+
+  // --- Step 5: Arranged slices (transforms applied, same face-grain orientation) ---
+  const arrangedSlices: Slice[] = [];
+  let arrangedY = 0;
   for (let s = 0; s < design.numSlices; s++) {
     const transform = getTransformForSlice(design.sliceTransformPattern, s);
     const transformedSpecies = applyTransform(
       design.stripSpeciesPattern,
       transform,
     );
-    const offsetPx = computeOffsetPx(transform, stripWidths[0] ?? 30);
-    const sliceW = sliceHeights[s]!;
+    const sliceH = sliceHeights[s]!;
     const cells: BoardCell[] = [];
 
-    // Determine skew direction for this slice
-    const direction = getSkewSign(transform);
-    const cellSkew =
-      crosscutAngle === 90
-        ? 0
-        : sliceW / Math.tan((crosscutAngle * Math.PI) / 180);
-    const ySkewLeft = direction < 0 ? Math.abs(cellSkew) : 0;
-    const ySkewRight = direction > 0 ? Math.abs(cellSkew) : 0;
+    // For flip: also reverse the widths so they match the reversed species
+    const transformedWidths =
+      transform.kind === "flip" ? [...stripWidths].reverse() : stripWidths;
 
-    let cy = 0;
+    // Horizontal shift shows offset/rotate stagger (becomes vertical after 90° turn)
+    const hOffset = computeOffsetPx(transform, stripWidths[0] ?? 30);
+
+    // Match step 6 skew direction so the visual transition is consistent
+    const direction = getSkewSign(transform);
+    const sliceSkew =
+      angle === 90
+        ? 0
+        : sliceH / Math.tan((angle * Math.PI) / 180);
+    const topSkew = direction > 0 ? sliceSkew : 0;
+    const botSkew = direction < 0 ? sliceSkew : 0;
+
+    let cx = hOffset;
     for (let i = 0; i < stripCount; i++) {
-      const cellH = stripWidths[i]!;
+      const w = transformedWidths[i]!;
       const color = speciesColor(transformedSpecies[i] ?? "");
       const vertices: Point[] = [
-        { x: sliceOffsetX, y: cy + offsetPx + ySkewLeft },
-        { x: sliceOffsetX + sliceW, y: cy + offsetPx + ySkewRight },
-        { x: sliceOffsetX + sliceW, y: cy + cellH + offsetPx + ySkewRight },
-        { x: sliceOffsetX, y: cy + cellH + offsetPx + ySkewLeft },
+        { x: cx + topSkew, y: arrangedY },
+        { x: cx + w + topSkew, y: arrangedY },
+        { x: cx + w + botSkew, y: arrangedY + sliceH },
+        { x: cx + botSkew, y: arrangedY + sliceH },
       ];
       cells.push({
         vertices,
         center: polygonCenter(vertices),
-        width: sliceW,
-        height: cellH,
+        width: w,
+        height: sliceH,
         color,
       });
-      cy += cellH;
+      cx += w;
     }
 
-    slices.push({ cells, transform, offsetX: sliceOffsetX });
-    sliceOffsetX += sliceW + SLICE_GAP;
+    arrangedSlices.push({ cells, transform, offsetX: 0 });
+    arrangedY += sliceH + SLICE_GAP;
   }
-  const totalSliceWidth = sliceOffsetX - SLICE_GAP;
-  const slicesBounds = {
-    width: totalSliceWidth,
-    height: totalStripWidth + Math.abs(baseSkew) + maxOffset + 20,
+  const arrangedTotalHeight = arrangedY - SLICE_GAP;
+  const arrangedBounds = {
+    width: totalStripWidth + Math.abs(sliceEdgeSkew) + maxOffset,
+    height: arrangedTotalHeight + 20,
   };
 
-  // --- Step 5: Final board (slices joined, with skewed cells) ---
+  // --- Step 6: Final board (slices joined, each turned 90° for end grain) ---
+  // Same horizontal row layout as steps 4-5, but no gaps and end grain visible.
+  // Each slice is still a horizontal row; the 90° turn is per-slice (end grain up).
   const finalBoard: BoardCell[] = [];
-  let fx = 0;
+  const boardSkew =
+    angle === 90
+      ? 0
+      : (sliceHeights[0] ?? 30) / Math.tan((angle * Math.PI) / 180);
+  let boardY = 0;
   for (let s = 0; s < design.numSlices; s++) {
     const transform = getTransformForSlice(design.sliceTransformPattern, s);
     const transformedSpecies = applyTransform(
       design.stripSpeciesPattern,
       transform,
     );
-    const offsetPx = computeOffsetPx(transform, stripWidths[0] ?? 30);
-    const sliceW = sliceHeights[s]!;
+    const transformedWidths =
+      transform.kind === "flip" ? [...stripWidths].reverse() : stripWidths;
+    const sliceH = sliceHeights[s]!;
+    const hOffset = computeOffsetPx(transform, stripWidths[0] ?? 30);
 
+    // For angled geometry, skew direction depends on transform
     const direction = getSkewSign(transform);
-    const cellSkew =
-      crosscutAngle === 90
+    const skew =
+      angle === 90
         ? 0
-        : sliceW / Math.tan((crosscutAngle * Math.PI) / 180);
-    const ySkewLeft = direction < 0 ? Math.abs(cellSkew) : 0;
-    const ySkewRight = direction > 0 ? Math.abs(cellSkew) : 0;
+        : sliceH / Math.tan((angle * Math.PI) / 180);
+    const topSkew = direction > 0 ? skew : 0;
+    const botSkew = direction < 0 ? skew : 0;
 
-    let fy = 0;
+    let bx = hOffset;
     for (let i = 0; i < stripCount; i++) {
-      const cellH = stripWidths[i]!;
+      const w = transformedWidths[i]!;
       const color = speciesColor(transformedSpecies[i] ?? "");
       const vertices: Point[] = [
-        { x: fx, y: fy + offsetPx + ySkewLeft },
-        { x: fx + sliceW, y: fy + offsetPx + ySkewRight },
-        { x: fx + sliceW, y: fy + cellH + offsetPx + ySkewRight },
-        { x: fx, y: fy + cellH + offsetPx + ySkewLeft },
+        { x: bx + topSkew, y: boardY },
+        { x: bx + w + topSkew, y: boardY },
+        { x: bx + w + botSkew, y: boardY + sliceH },
+        { x: bx + botSkew, y: boardY + sliceH },
       ];
       finalBoard.push({
         vertices,
         center: polygonCenter(vertices),
-        width: sliceW,
-        height: cellH,
+        width: w,
+        height: sliceH,
         color,
       });
-      fy += cellH;
+      bx += w;
     }
-    fx += sliceW;
+    boardY += sliceH; // no gaps — slices are glued
   }
-  const finalWidth = fx;
-  const finalHeight = totalStripWidth + Math.abs(baseSkew) + maxOffset;
+  const finalWidth = totalStripWidth + Math.abs(boardSkew) + maxOffset;
+  const finalHeight = boardY;
   const finalBounds = { width: finalWidth, height: finalHeight };
 
   return {
@@ -209,11 +248,13 @@ export function computeBoardModel(design: BoardDesign): BoardModel {
     gluedStrips,
     cutLines,
     slices,
+    arrangedSlices,
     finalBoard,
     individualBounds,
     gluedBounds,
     cutsBounds,
     slicesBounds,
+    arrangedBounds,
     finalBounds,
   };
 }

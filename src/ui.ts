@@ -229,7 +229,7 @@ function buildTransformEditor(
       const slot = el("div", { class: "transform-slot" });
 
       const select = el("select") as HTMLSelectElement;
-      for (const kind of ["none", "flip", "offset", "rotate"] as const) {
+      for (const kind of ["none", "flip", "offset", "shift"] as const) {
         const opt = el("option", { value: kind }, [kind]);
         if (kind === t.kind) opt.selected = true;
         select.append(opt);
@@ -246,8 +246,8 @@ function buildTransformEditor(
           case "offset":
             signal.value.sliceTransformPattern[idx] = { kind: "offset", amount: 0.5 };
             break;
-          case "rotate":
-            signal.value.sliceTransformPattern[idx] = { kind: "rotate", degrees: 120 };
+          case "shift":
+            signal.value.sliceTransformPattern[idx] = { kind: "shift", degrees: 120 };
             break;
         }
         rebuild();
@@ -266,13 +266,13 @@ function buildTransformEditor(
           emit();
         });
         slot.append(input);
-      } else if (t.kind === "rotate") {
+      } else if (t.kind === "shift") {
         const input = el("input", {
           type: "number", value: String(t.degrees), step: "30",
           style: "width:3.5rem",
         }) as HTMLInputElement;
         input.addEventListener("change", () => {
-          (signal.value.sliceTransformPattern[idx] as { kind: "rotate"; degrees: number }).degrees = Number(input.value);
+          (signal.value.sliceTransformPattern[idx] as { kind: "shift"; degrees: number }).degrees = Number(input.value);
           emit();
         });
         slot.append(input);

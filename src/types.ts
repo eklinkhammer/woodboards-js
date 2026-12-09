@@ -13,7 +13,7 @@ export type SliceTransform =
   | { kind: "none" }
   | { kind: "flip" }
   | { kind: "offset"; amount: number }
-  | { kind: "rotate"; degrees: number };
+  | { kind: "shift"; degrees: number };
 
 export interface BoardDesign {
   species: WoodSpecies[];
@@ -50,11 +50,13 @@ export interface BoardModel {
   gluedStrips: BoardCell[];
   cutLines: CutLine[];
   slices: Slice[];
+  arrangedSlices: Slice[];
   finalBoard: BoardCell[];
   individualBounds: { width: number; height: number };
   gluedBounds: { width: number; height: number };
   cutsBounds: { width: number; height: number };
   slicesBounds: { width: number; height: number };
+  arrangedBounds: { width: number; height: number };
   finalBounds: { width: number; height: number };
 }
 

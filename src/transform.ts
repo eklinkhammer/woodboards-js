@@ -27,7 +27,7 @@ export function applyTransform(
       return [...speciesIds].reverse();
     case "offset":
       return [...speciesIds];
-    case "rotate": {
+    case "shift": {
       // Shift species by a rotation-dependent amount based on unique species count
       const uniqueCount = new Set(speciesIds).size;
       const shift = Math.round((transform.degrees * uniqueCount) / 360) % n;
@@ -50,7 +50,7 @@ export function computeOffsetPx(
   if (transform.kind === "offset") {
     return transform.amount * stripWidth;
   }
-  if (transform.kind === "rotate") {
+  if (transform.kind === "shift") {
     const uniquePhase = transform.degrees / 360;
     return uniquePhase * stripWidth;
   }
@@ -70,7 +70,7 @@ export function getSkewSign(transform: SliceTransform): number {
       return -1;
     case "offset":
       return 1;
-    case "rotate":
+    case "shift":
       return -1;
   }
 }
